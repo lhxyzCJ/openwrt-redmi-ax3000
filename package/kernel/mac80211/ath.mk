@@ -355,6 +355,7 @@ define KernelPackage/ath11k-smallbuffers
   $(call KernelPackage/ath11k/Default)
   TITLE+= (small buffers for low-RAM devices)
   VARIANT:=smallbuffers
+  PROVIDES+=@kmod-ath11k-any
 endef
 
 define KernelPackage/ath11k-ahb
