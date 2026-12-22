@@ -62,12 +62,14 @@ The workflow:
    packages,
 4. verifies the image manifest, the target package index, and that
    `CONFIG_ATH11K_SMALLBUFFERS` actually reached the ath11k compile command,
-5. uploads `ra81-firmware-<run_id>` and `ra81-packages-<run_id>` artifacts,
+5. uploads `ra81-firmware-<run_id>-<run_attempt>` and
+   `ra81-packages-<run_id>-<run_attempt>` artifacts,
 6. publishes the signed APK repository under the orphan `packages` branch at
-   `<run_id>/packages.adb`.
+   `<run_id>-<run_attempt>/packages.adb`.
 
-The image contains `/etc/apk/repositories.d/10-ra81-packages.list` pointing at
-that run's `https://raw.githubusercontent.com/lhxyzCJ/openwrt-redmi-ax3000/packages/<run_id>/packages.adb`.
+The image contains `/etc/apk/repositories.d/distfeeds.list` pointing at
+that run's `https://raw.githubusercontent.com/lhxyzCJ/openwrt-redmi-ax3000/packages/<run_id>-<run_attempt>/packages.adb`
+(`customfeeds.list` is left untouched for user feeds).
 The build's own public key is installed in `/etc/apk/keys/`, so extra kmods can
 be installed on the device without disabling signature checks:
 
@@ -77,8 +79,9 @@ apk add kmod-wireguard wireguard-tools luci-proto-wireguard
 ```
 
 Each build generates a new signing key; only install kernel modules from the
-repository directory matching the image's run_id. The newest five package
-repositories are kept on the `packages` branch.
+repository directory matching the image's `run_id-run_attempt`. The newest ten
+package repositories are kept on the `packages` branch; each run's repository
+URL stops working after 10 newer builds.
 
 ### Local build
 
@@ -152,9 +155,10 @@ reboot
 ```
 
 Adjust the mtd numbers if `cat /proc/mtd` differs. Once running OpenWrt, use
-`sysupgrade` with the `*sysupgrade.bin` image: it flashes the other slot, sets
-`flag_ota_reboot=1`, confirms success at the end of init, and otherwise lets
-U-Boot roll back to the previous slot. OTA tools can hold confirmation by
+`sysupgrade` with the `*sysupgrade.bin` image: it flashes the other slot
+(`-s` rewrites the currently running slot instead), sets `flag_ota_reboot=1`,
+confirms success at the end of init, and otherwise lets U-Boot roll back to
+the previous slot. OTA tools can hold confirmation by
 creating `/var/run/xiaomi-dualboot.hold`.
 
 ## Research and sources
