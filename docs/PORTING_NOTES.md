@@ -100,19 +100,23 @@ ath11k 311 buffer patch (superseded by smallbuffers).
 - Extra kmods/packages are built as `=m` into
   `bin/targets/qualcommax/ipq50xx/packages/` (and feed package dirs). The
   workflow collects them into a signed APK repository on the `packages`
-  branch under `<run_id>-<run_attempt>/`; the image lists
+  branch under `<run_id>-<run_attempt>/`; the image's `distfeeds.list` lists
   `https://raw.githubusercontent.com/<owner>/<repo>/packages/<run_id>-<run_attempt>/packages.adb`
-  in `customfeeds.list` and includes the matching build public key
-  (`public-key.pem`), because each OpenWrt build signs its index/packages with
-  a fresh key. `distfeeds.list` is overridden to empty so the rolling official
-  snapshot feeds (different revision/kernel modules) are not mixed in.
-- The `publish` job force-pushes a fresh root commit containing the newest 10
-  run repositories, so deleted package blobs do not accumulate in branch
-  history. It verifies the generated index with `apk adbdump` (expected
-  packages present, regular `kmod-ath11k` absent) and `apk verify` against the
-  build public key; HTTPS access to the repository works because `ca-bundle`
-  stays installed (`ca-bundle=y`). Release `sha256sums` is generated from all
-  release files except itself and verified with `sha256sum -c`.
+  and the image includes the matching build public key (`public-key.pem`),
+  because each OpenWrt build signs its index/packages with a fresh key.
+  `distfeeds.list` is build-specific (not preserved by sysupgrade), so an
+  upgraded image gets its own run's URL instead of the old build's; rolling
+  official snapshot feeds (different revision/kernel modules) are not mixed
+  in, while `customfeeds.list` stays untouched for user feeds.
+- The build/Collect step verifies the generated index with `apk adbdump`
+  (expected packages present, regular `kmod-ath11k` absent) and `apk verify`
+  against the build public key (index and a sample package); HTTPS access to
+  the repository works because `ca-bundle` stays installed (`ca-bundle=y`).
+  Release `sha256sums` is generated from all release files except itself and
+  verified with `sha256sum -c`. The `publish` job force-pushes a fresh root
+  commit containing the newest 10 run repositories, so deleted package blobs
+  do not accumulate in branch history; an image's per-run repo URL therefore
+  remains available for the next 10 builds.
 - raw.githubusercontent.com is used as a static feed host (no GitHub Pages
   enablement needed; apk does support redirects, but raw serves the files
   directly). If raw access is unsuitable, publish the same directory on Pages

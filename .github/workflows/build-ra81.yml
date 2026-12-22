@@ -46,16 +46,15 @@ jobs:
       - name: Add this build's APK repository
         run: |
           mkdir -p files/etc/apk/repositories.d
-          cat > files/etc/apk/repositories.d/customfeeds.list <<EOF
-          # Signed package repository for this RA81 build (preserved by sysupgrade).
+          # distfeeds.list is build-specific and not preserved by sysupgrade,
+          # so an upgraded image always gets its own run's repo URL. Leave
+          # customfeeds.list untouched as the user-preserved file.
+          cat > files/etc/apk/repositories.d/distfeeds.list <<EOF
+          # Signed package repository for this RA81 build. Rolling OpenWrt
+          # snapshot feeds are intentionally not mixed with this pinned build.
+          # Add extra user feeds to /etc/apk/repositories.d/customfeeds.list.
           https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/packages/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/packages.adb
           EOF
-          cat > files/etc/apk/repositories.d/distfeeds.list <<'EOF'
-          # Intentionally empty: rolling OpenWrt snapshot feeds do not match
-          # this pinned build (especially kernel modules). Add any extra feed
-          # to /etc/apk/repositories.d/customfeeds.list if needed.
-          EOF
-          cat files/etc/apk/repositories.d/customfeeds.list
           cat files/etc/apk/repositories.d/distfeeds.list
 
       - name: Update and install feeds
@@ -128,6 +127,7 @@ jobs:
 
       - name: Save download cache
         if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: dl
@@ -144,6 +144,7 @@ jobs:
 
       - name: Save ccache
         if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: .ccache
@@ -204,8 +205,10 @@ jobs:
           cp public-key.pem repo/openwrt-ra81.pub
           cp "$out/config.buildinfo" repo/config.buildinfo
           ./scripts/feeds list -fs > repo/feeds.buildinfo
-          (cd repo && ../staging_dir/host/bin/apk mkndx --root .. --keys-dir .. \
-            --allow-untrusted --sign ../private-key.pem --output packages.adb *.apk)
+          (cd repo && "${GITHUB_WORKSPACE}/staging_dir/host/bin/apk" mkndx \
+            --root "${GITHUB_WORKSPACE}" --keys-dir "${GITHUB_WORKSPACE}" \
+            --allow-untrusted --sign "${GITHUB_WORKSPACE}/private-key.pem" \
+            --output packages.adb *.apk)
           staging_dir/host/bin/apk adbdump --format json repo/packages.adb > /tmp/packages-index.json
           python3 - <<'PY'
           import json
@@ -238,8 +241,12 @@ jobs:
           cp public-key.pem "$keys/openwrt-ra81.pub"
           (cd "$keys" && "${GITHUB_WORKSPACE}/staging_dir/host/bin/apk" \
             --root . --keys-dir . verify "${GITHUB_WORKSPACE}/repo/packages.adb")
+          sample=$(find repo -maxdepth 1 -name 'kmod-ath11k-smallbuffers-*.apk' -print -quit)
+          test -n "$sample" || { echo "::error::kmod-ath11k-smallbuffers apk missing"; exit 1; }
+          (cd "$keys" && "${GITHUB_WORKSPACE}/staging_dir/host/bin/apk" \
+            --root . --keys-dir . verify "${GITHUB_WORKSPACE}/$sample")
           (cd release && find . -maxdepth 1 -type f ! -name sha256sums -printf '%f\n' \
-            | sort | xargs sha256sum > sha256sums.tmp && mv sha256sums.tmp sha256sums)
+            | sort | xargs sha256sum > /tmp/release.sha256sums && mv /tmp/release.sha256sums sha256sums)
           (cd release && sha256sum -c sha256sums)
           echo "repository packages: $(find repo -maxdepth 1 -name '*.apk' | wc -l)"
           du -sh release repo
@@ -286,9 +293,23 @@ jobs:
           cd pkg-branch
           git init -q -b main
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git fetch -q --depth=1 origin packages 2>/dev/null; then
-            git checkout -q FETCH_HEAD
-          fi
+          set +e
+          git ls-remote --exit-code --heads origin packages >/dev/null 2>&1
+          rc=$?
+          set -e
+          case "$rc" in
+            0)
+              git fetch -q --depth=1 origin packages
+              git checkout -q FETCH_HEAD
+              ;;
+            2)
+              # The packages branch does not exist yet.
+              ;;
+            *)
+              echo "::error::cannot query packages branch (git ls-remote rc=$rc)"
+              exit 1
+              ;;
+          esac
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
           rm -rf "$run"

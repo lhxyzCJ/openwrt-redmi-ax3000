@@ -1,7 +1,8 @@
 . /lib/functions/xiaomi-dualboot.sh
 
 # Flash the slot that is not running, then let U-Boot try it once. The
-# running system stays untouched as the fallback.
+# running system stays untouched as the fallback, unless sysupgrade -s
+# (UPGRADE_OPT_USE_CURR_PART) explicitly asks to rewrite the current slot.
 xiaomi_dualboot_do_upgrade() {
 	local slot target_slot
 
