@@ -41,7 +41,8 @@
 		 * only override the root device.
 		 *
 		 * root=/dev/ubiblock0_1 is slot-independent: UBI device 0,
-		 * volume 1 (KERNEL_IN_UBI), whichever MTD it came from.
+		 * volume 1 (rootfs; kernel is volume 0), whichever MTD it
+		 * came from.
 		 */
 		bootargs-append = " root=/dev/ubiblock0_1 swiotlb=1 coherent_pool=2M";
 		stdout-path = "serial0:115200n8";
