@@ -36,6 +36,29 @@ xiaomi_initramfs_prepare() {
 	ubiformat /dev/mtd$kern_mtdnum -y
 }
 
+xiaomi_redmi_ax3000_pre_upgrade() {
+	local i
+
+	# 256 MiB board: the image already sits in /tmp. Stage 2 has killed
+	# userspace and dropped the caches, but ath11k still holds its DP
+	# rings and /etc/sysctl.d/20-min-free.conf keeps 8 MiB in reserve.
+	# Give both back before the ramfs copy and the flash write.
+	v "$(grep MemAvailable /proc/meminfo) before freeing memory"
+
+	echo 2048 > /proc/sys/vm/min_free_kbytes
+
+	# Unloading ath11k_ahb stops the Q6, do not wait for it forever
+	(rmmod ath11k_ahb && rmmod ath11k) >/dev/null 2>&1 &
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		grep -q '^ath11k ' /proc/modules || break
+		sleep 1
+	done
+
+	sync
+	echo 3 > /proc/sys/vm/drop_caches
+	v "$(grep MemAvailable /proc/meminfo) after freeing memory"
+}
+
 remove_oem_ubi_volume() {
 	local oem_volume_name="$1"
 	local oem_ubivol
@@ -183,6 +206,9 @@ platform_pre_upgrade() {
 		;;
 	xiaomi,ax6000)
 		xiaomi_initramfs_prepare
+		;;
+	xiaomi,redmi-ax3000)
+		xiaomi_redmi_ax3000_pre_upgrade
 		;;
 	esac
 }
@@ -332,6 +358,11 @@ platform_do_upgrade() {
 		remove_oem_ubi_volume bt_fw
 		remove_oem_ubi_volume wifi_fw
 		nand_do_upgrade "$1"
+		;;
+	xiaomi,redmi-ax3000)
+		# Flash the inactive slot, then let U-Boot try it once; the
+		# running slot stays untouched as fallback.
+		xiaomi_dualboot_do_upgrade "$1"
 		;;
 	xiaomi,ax6000|\
 	xiaomi,redmi-ax5400)

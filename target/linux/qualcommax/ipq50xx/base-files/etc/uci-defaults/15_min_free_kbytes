@@ -1,0 +1,21 @@
+#!/bin/sh
+
+. /lib/functions.sh
+
+conf=/etc/sysctl.d/20-min-free.conf
+[ -e "$conf" ] && exit 0
+
+case "$(board_name)" in
+xiaomi,redmi-ax3000)
+	# 256 MiB board: /etc/init.d/sysctl keeps 16 MiB free on anything
+	# above 64 MiB (watermarks 16/20/24 MiB). 8 MiB is its value for
+	# 64 MiB boards and held up under sustained Wi-Fi/Ethernet load.
+	cat > "$conf" <<EOT
+# Free memory floor for this board, applied after /etc/init.d/sysctl's
+# default. Raise it again if "page allocation failure" shows in dmesg.
+vm.min_free_kbytes=8192
+EOT
+	;;
+esac
+
+exit 0

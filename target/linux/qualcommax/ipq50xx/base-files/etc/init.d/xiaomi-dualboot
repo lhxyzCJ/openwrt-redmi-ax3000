@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+
+boot() {
+	case $(board_name) in
+	xiaomi,redmi-ax3000)
+		# Something else (e.g. an OTA updater's trial) confirms this boot
+		[ -e /var/run/xiaomi-dualboot.hold ] && return 0
+
+		. /lib/functions/xiaomi-dualboot.sh
+		xiaomi_dualboot_confirm
+		;;
+	esac
+}

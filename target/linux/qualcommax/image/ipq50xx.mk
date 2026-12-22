@@ -482,6 +482,33 @@ define Device/xiaomi_redmi-ax5400
 endef
 TARGET_DEVICES += xiaomi_redmi-ax5400
 
+define Device/xiaomi_redmi-ax3000
+	$(call Device/FitImage)
+	$(call Device/UbiFit)
+	DEVICE_VENDOR := Xiaomi
+	DEVICE_MODEL := Redmi AX3000
+	DEVICE_VARIANT := (RA81)
+	DEVICE_DTS := ipq5018-redmi-ax3000
+	DEVICE_DTS_CONFIG := config@mp02.1
+	SOC := ipq5018
+	BLOCKSIZE := 128k
+	PAGESIZE := 2048
+	NAND_SIZE := 128m
+	# One dual-boot slot ("rootfs"/"rootfs_1") is 36 MiB; leave room
+	# for the UBI overhead and a usable rootfs_data volume.
+	IMAGE_SIZE := 30720k
+	SUPPORTED_DEVICES += redmi,ax3000
+	# 256 MiB board: use the small-buffer ath11k variant to keep Wi-Fi
+	# within the memory budget. No USB port and NAND-only storage.
+	DEVICE_PACKAGES := \
+		kmod-ath11k-smallbuffers \
+		ath11k-firmware-ipq5018-qcn6122 \
+		ipq-wifi-xiaomi_redmi-ax3000 \
+		-kmod-usb3 -kmod-usb-dwc3 -kmod-usb-dwc3-qcom \
+		-e2fsprogs -kmod-fs-ext4 -losetup
+endef
+TARGET_DEVICES += xiaomi_redmi-ax3000
+
 define Device/xunison_exigo-hub-d50-5g
 	$(call Device/FitImage)
 	DEVICE_VENDOR := Xunison

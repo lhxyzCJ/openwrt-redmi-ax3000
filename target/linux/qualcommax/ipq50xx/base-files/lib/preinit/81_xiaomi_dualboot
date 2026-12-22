@@ -1,0 +1,11 @@
+. /lib/functions/xiaomi-dualboot.sh
+
+preinit_xiaomi_dualboot_arm() {
+	case $(board_name) in
+	xiaomi,redmi-ax3000)
+		xiaomi_dualboot_arm
+		;;
+	esac
+}
+
+boot_hook_add preinit_main preinit_xiaomi_dualboot_arm
