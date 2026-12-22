@@ -18,10 +18,10 @@ enough. Upstream main already provides the IPQ5018 platform pieces:
   variants), TSENS (`0073`), fixed 1008 MHz CPU OPP (`0912`, no 1296 MHz node).
 
 What upstream lacks for RA81 is device support (DTS, BDF, profile,
-dualboot/network/LED/caldata/env scripts), which this branch adds. The
-kuncy7-based `wip-nss` branch remains as a reference but was not used for the
-build: it carries an out-of-tree NSS/ECM stack (and warning-level debug options
-in its config) that is unnecessary for an RA81 basic port.
+dualboot/network/LED/caldata/env scripts), which this branch adds. A local
+reference branch `wip-nss` (not pushed) carries the kuncy7-based NSS/ECM stack
+and was not used for the build: that out-of-tree stack (and its warning-level
+debug options) is unnecessary for an RA81 basic port.
 
 ### BDF / board-id
 
@@ -53,7 +53,8 @@ patch (RainWrt `998-…` / hzyitc 211/212), so it is not used here.
   priority; software forwarding already covers the 1 GbE ports.
 - NAND ECC properties are intentionally omitted. hzyitc/lutvzn hardcoded
   BCH8, which fails probe on RA81 units with ESMT F50D1G41LB (2048+64 OOB).
-  Upstream `0422` picks 4-bit for OOB <80 and 8-bit for OOB >=80.
+  Upstream `0422` rejects OOB <64, picks 4-bit for 64 <= OOB < 80 and 8-bit
+  for OOB >= 80.
 - `coherent_pool=2M` matches all pure-main QCN6122 boards; the 512 KiB value
   used on the NSS branch relies on that branch's secure-WCSS/MPD changes.
 - `tz_region` is enlarged to 4 MiB at `0x4ac00000` per vendor layout; upstream
@@ -85,22 +86,37 @@ ath11k 311 buffer patch (superseded by smallbuffers).
 
 ### Build / package repository
 
-- `.github/workflows/build-ra81.yml`: single RA81 build on `ubuntu-24.04`,
-  standard pinned feeds (`feeds.conf.default`), config `.github/ci/ra81.config`,
-  dropped-symbol check, `dl` and ccache restore, `make package/index`, output
-  validation (including `DCONFIG_ATH11K_SMALLBUFFERS` in the ath11k `.cmd`
-  file), artifact upload and APK repo publication.
+- `.github/workflows/build-ra81.yml`: RA81 build (`build` job) on
+  `ubuntu-24.04` plus a separate `publish` job with `contents: write`. It uses
+  the pinned feeds (`feeds.conf.default`, unused `video` feed commented out to
+  avoid its Qt Kconfig dependency cycles), config `.github/ci/ra81.config`,
+  dropped-symbol checks (`ca-bundle=y`, regular `kmod-ath11k` unset),
+  explicit `actions/cache/restore`/`save` steps for `dl` and ccache (saved even
+  when the build or verification fails), `make package/index`, output
+  validation (manifest contents, `DCONFIG_ATH11K_SMALLBUFFERS` in the
+  `mac80211-smallbuffers` component object `.dp.o.cmd`; `ath11k.o` is a
+  composite object whose `.cmd` only stores the link command), artifact upload
+  and APK repo publication.
 - Extra kmods/packages are built as `=m` into
   `bin/targets/qualcommax/ipq50xx/packages/` (and feed package dirs). The
   workflow collects them into a signed APK repository on the `packages`
-  branch under `<run_id>/`; the image lists
-  `https://raw.githubusercontent.com/<owner>/<repo>/packages/<run_id>/packages.adb`
-  and includes the matching build public key (`public-key.pem`), because each
-  OpenWrt build signs its index/packages with a fresh key.
+  branch under `<run_id>-<run_attempt>/`; the image lists
+  `https://raw.githubusercontent.com/<owner>/<repo>/packages/<run_id>-<run_attempt>/packages.adb`
+  in `customfeeds.list` and includes the matching build public key
+  (`public-key.pem`), because each OpenWrt build signs its index/packages with
+  a fresh key. `distfeeds.list` is overridden to empty so the rolling official
+  snapshot feeds (different revision/kernel modules) are not mixed in.
+- The `publish` job force-pushes a fresh root commit containing the newest 10
+  run repositories, so deleted package blobs do not accumulate in branch
+  history. It verifies the generated index with `apk adbdump` (expected
+  packages present, regular `kmod-ath11k` absent) and `apk verify` against the
+  build public key; HTTPS access to the repository works because `ca-bundle`
+  stays installed (`ca-bundle=y`). Release `sha256sums` is generated from all
+  release files except itself and verified with `sha256sum -c`.
 - raw.githubusercontent.com is used as a static feed host (no GitHub Pages
-  enablement needed, no redirects; apk does not follow redirects). If raw
-  access is unsuitable, publish the same directory on Pages or another static
-  host.
+  enablement needed; apk does support redirects, but raw serves the files
+  directly). If raw access is unsuitable, publish the same directory on Pages
+  or another static host.
 - `CONFIG_ALL_NONSHARED` was rejected: it builds all kmods/nonshared packages
   in one 6h job and historically needed `IGNORE_ERRORS=1`; the curated
   `=m` list is deterministic and validated against `.config`.

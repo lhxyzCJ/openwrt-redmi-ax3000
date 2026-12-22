@@ -38,3 +38,6 @@ git-src
 .vscode*
 
 .slim/deepwork/
+/release/
+/repo/
+/pkg-branch/
