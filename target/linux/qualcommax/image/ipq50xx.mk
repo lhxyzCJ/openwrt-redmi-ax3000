@@ -496,7 +496,7 @@ define Device/xiaomi_redmi-ax3000
 	NAND_SIZE := 128m
 	# One dual-boot slot ("rootfs"/"rootfs_1") is 36 MiB; leave room
 	# for the UBI overhead and a usable rootfs_data volume.
-	IMAGE_SIZE := 30720k
+	IMAGE_SIZE := 32768k
 	SUPPORTED_DEVICES += redmi,ax3000
 	# 256 MiB board: use the small-buffer ath11k variant to keep Wi-Fi
 	# within the memory budget. No USB port and NAND-only storage.
