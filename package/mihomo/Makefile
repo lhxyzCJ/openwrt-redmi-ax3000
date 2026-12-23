@@ -17,6 +17,11 @@ PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
 
+# The UPX-packed ELF must not be stripped again: stripping removes its
+# section headers and breaks the UPX loader stub.
+RSTRIP:=:
+STRIP:=:
+
 define Package/mihomo
   SECTION:=net
   CATEGORY:=Network

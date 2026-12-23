@@ -168,6 +168,11 @@ jobs:
             echo "::error::regular kmod-ath11k must not be installed"
             exit 1
           fi
+          mihomo_bin=$(find build_dir -path '*/mihomo-1.19.35/ipkg-*/mihomo/usr/bin/mihomo' -print -quit || true)
+          echo "mihomo ipkg binary: ${mihomo_bin:-not found}"
+          test -n "$mihomo_bin" || { echo "::error::mihomo ipkg binary not found"; exit 1; }
+          upx -q -t "$mihomo_bin" \
+            || { echo "::error::mihomo UPX binary was damaged (stripped?)"; exit 1; }
           # ath11k.o is a composite module: its .cmd only holds the ld command.
           # The compile flags are in the component object .cmd files.
           cmd=$(find build_dir -path '*/mac80211-smallbuffers/*/drivers/net/wireless/ath/ath11k/.dp.o.cmd' -print -quit || true)
