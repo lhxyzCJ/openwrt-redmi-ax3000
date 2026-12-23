@@ -33,6 +33,8 @@ keep a full NAND/ART backup and a recovery path before flashing.
 - LuCI with Simplified Chinese, firewall UI, and a few diagnostics
   (`ethtool`, `iperf3`, BBR/sched/Cake). Extra kernel modules and packages are
   built as APK packages for the target package repository.
+- `mihomo` (Clash Meta) v1.19.35 core at `/usr/bin/mihomo`, from the official
+  linux-arm64 release and UPX-compressed to fit the RA81 rootfs slot.
 
 **Not included:** Qualcomm NSS offload/ECM (the upstream `stmmac` + DSA stack
 is used instead; for a 1 GbE-only router this keeps the port simple and fits
@@ -89,7 +91,7 @@ URL stops working after 10 newer builds.
 sudo apt install build-essential bzip2 clang flex bison g++ gawk gettext git \
   libncurses-dev libssl-dev python3 python3-setuptools python3-venv python3-yaml \
   rsync unzip wget zlib1g-dev file device-tree-compiler swig patch pkg-config \
-  zstd squashfs-tools binutils
+  zstd squashfs-tools binutils upx-ucl
 
 ./scripts/feeds update -a
 ./scripts/feeds install -a
